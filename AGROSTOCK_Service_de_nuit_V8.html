@@ -167,7 +167,7 @@ label{display:flex;justify-content:space-between;align-items:center;gap:12px;pad
     <label>Volume <input id="oVol" type="range" min="0" max="1" step="0.05"></label>
     <label>Champ de vision <input id="oFov" type="range" min="60" max="95" step="1"></label>
     <label>Inverser haut et bas <input id="oInv" type="checkbox"></label>
-    <label>Sous-titres des sons <input id="oSub" type="checkbox"></label>
+    <label>Indicateur directionnel <input id="oSub" type="checkbox"></label>
     <label>Luminosité <input id="oBright" type="range" min="0.6" max="3" step="0.1"></label>
     <label>Sursauts et effets forts <input id="oScare" type="checkbox"></label>
     <label>Image détaillée <input id="oHq" type="checkbox"></label>
@@ -230,7 +230,7 @@ if(saved&&typeof saved==='object'){
 var TRAITS=[
   {id:'ordinaire',nom:'Ordinaire',desc:'Aucun modificateur. Le contrat standard.'},
   {id:'anxieux',nom:'Anxieux',desc:'Santé mentale -20 au départ. +1 canette.'},
-  {id:'sourd',nom:'Sourd',desc:'Sons du Gérant -40 %. Sous-titres forcés pendant la nuit.'},
+  {id:'sourd',nom:'Sourd',desc:'Sons du Gérant -40 %. Indicateur directionnel forcé pendant la nuit.'},
   {id:'curieux',nom:'Curieux',desc:'+1 phrase de lore par page lue. Portée de scan réduite de 10 %.'}
 ];
 var char=store.get('character')||{first:'Élie',mat:'0000',trait:'ordinaire'};
@@ -901,6 +901,7 @@ function speakText(text){
   try{speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(text);u.lang='fr-FR';u.pitch=.85;u.rate=.9;u.volume=Math.min(1,opt.vol);speechSynthesis.speak(u);}catch(e){}
 }
 function patronMsg(text,sticky){
+  if(S&&S.corrupt>=80&&text.length>20){var step=Math.max(14,26-Math.floor(S.corrupt/10)),out='';for(var ci=0;ci<text.length;ci++){out+=ci>0&&ci%step===0?'·':text.charAt(ci);}text=out;}
   patronHist.push({t:patronTimeStr(),m:text});if(patronHist.length>30)patronHist.shift();
   var p=$('patron');if(!p)return;
   $('patronText').textContent=text;$('patronTime').textContent=patronTimeStr();
@@ -1021,8 +1022,7 @@ function reset(){
   $('toast').hidden=true;$('slits').hidden=true;$('cam').hidden=true;$('msg').textContent='';$('cap').textContent='';syncButtons();
 }
 function say(t,s){$('msg').textContent=t;S.msgT=s||3;}
-var CRITICAL_CAPTIONS=['ÇA CRAQUE SOUS TES PIEDS','IL SAIT QUE TU ES LÀ','NE SORS PAS'];
-function caption(t){if((opt.sub||(S&&S.forcedSub)||CRITICAL_CAPTIONS.indexOf(t)>=0)&&S.capT<=0){$('cap').textContent='['+t+']';S.capT=3.5;}}
+function caption(t){}
 function panOf(x,z){var dx=x-camera.position.x,dz=z-camera.position.z,y=camera.rotation.y+(S?S.lbA:0);return (dx*Math.cos(y)-dz*Math.sin(y))/(Math.hypot(dx,dz)||1);}
 function forward(){var p=camera.rotation.x,y=camera.rotation.y+(S?S.lbA:0);return {x:-Math.sin(y)*Math.cos(p),y:Math.sin(p),z:-Math.cos(y)*Math.cos(p)};}
 
@@ -1043,21 +1043,21 @@ function actionName(){if(S.hidden)return 'SORTIR';if(!S.escape&&nearLocker())ret
 function action(){
   if(mode!=='play')return;
   var a=actionName();
-  if(a==='SORTIR'){camera.position.set(S.hidden.back.x,1.65,S.hidden.back.z);S.hidden=null;run=false;syncButtons();$('slits').hidden=true;tone(160,.12,.2,'triangle');return;}
+  if(a==='SORTIR'){camera.position.set(S.hidden.back.x,1.65,S.hidden.back.z);S.hidden=null;run=false;syncButtons();$('slits').hidden=true;tone(70,.35,.35,'sine');noise(.25,.25,180,0,1);return;}
   if(a==='SE CACHER'){var k=nearLocker(),side=k.x<0?1:-1;
     S.sawHide=S.time-S.seenAt<.6;
     var idx=lockers.indexOf(k);S.lockerUse[idx]++;run=false;syncButtons();if(S.lockerUse[idx]===2)S.why='';
     S.hidden={k:k,idx:idx,back:{x:k.x+side*1.1,z:k.z}};camera.position.set(k.x+side*.52,1.55,k.z);camera.rotation.set(0,-side*Math.PI/2,0);
-    $('slits').hidden=false;tone(120,.15,.22,'triangle');say(S.sawHide?'Il t\'a vu entrer.':S.lockerUse[idx]>2?'Encore ce casier ? Il s\'en souvient.':'Ne bouge plus.',3);return;}
+    $('slits').hidden=false;creak();tone(90,.25,.25,'triangle');noise(.12,.15,900,0,2,null,.15);say(S.sawHide?'Il t\'a vu entrer.':S.lockerUse[idx]>2?'Encore ce casier ? Il s\'en souvient.':'Ne bouge plus.',3);return;}
   if(a==='BADGER'){badge();return;}
   if(S.escape)return;
   if(S.camOn){takePhoto();return;}
   var c=camera.position,hit=aimed();
-  tone(1000,.14,.14);buzz(30);S.reveal=2;
+  tone(1000,.07,.12,'square');setTimeout(function(){tone(1500,.09,.1,'square');},80);noise(.04,.08,2600,0,3);buzz(30);S.reveal=2;
   alertNoise(c.x,c.z,'ton bip',16);
   if(!hit.t){say(hit.far?'Trop loin. Approche-toi.':'Aucun article jaune dans le viseur.',2);return;}
   var t=hit.t;if(t.fake){scanFake();return;}if(S.prologue&&S.scans>=5){say(S.time>=300?'La pointeuse t\'attend. Va badger.':'Cinq articles suffisent. Survis encore '+Math.ceil(300-S.time)+' s.',2);return;}t.done=true;t.mesh.visible=false;t.mark.visible=false;
-  S.scans++;S.battery=Math.min(100,S.battery+22);tone(1500,.25,.15,'sine');buzz([30,40,60]);say('Article '+S.scans+'/'+(S.prologue?5:10)+' enregistré.');
+  S.scans++;S.battery=Math.min(100,S.battery+22);tone(1200,.12,.12,'sine');setTimeout(function(){tone(1600,.12,.11,'sine');},90);setTimeout(function(){tone(2000,.2,.1,'sine');},180);buzz([30,40,60]);say('Article '+S.scans+'/'+(S.prologue?5:10)+' enregistré.');
   if(opt.mind)S.mind=clamp(S.mind+10,0,100);
   if(S.envers){setEnvers(false);say('L\'Envers se referme.',2);}
   events();
@@ -1098,12 +1098,12 @@ function events(){
   if(n===2||n===4||n===6)wakeClient();
   if(n===6||(n===9&&opt.diff===2))S.rushAt=S.time+9;
   if(n===S.stalkerScan)spawnStalker();
-  if(n===3){moveTarget();patronMsg('Un article a bougé...');tone(300,.6,.2,'sine',0,90);}
-  if(n===5||(n===3&&hasReward('collection'))){faceM.forEach(function(m,k){m.map=eyed[k];m.needsUpdate=true;});if(n===5)patronMsg('Tu as remarqué ? Les emballages ont des yeux.');tone(55,2.2,.35,'sawtooth');}
+  if(n===3){moveTarget();patronMsg('Un article a bougé... '+char.first+', ne le suis pas.');tone(300,.6,.2,'sine',0,90);}
+  if(n===5||(n===3&&hasReward('collection'))){faceM.forEach(function(m,k){m.map=eyed[k];m.needsUpdate=true;});if(n===5)patronMsg('Tu as remarqué ? Les emballages ont des yeux. Ils se souviennent de '+char.mat+'.');tone(55,2.2,.35,'sawtooth');}
   if(n===7){S.dark=14;patronMsg('Coupure prévue. Il voit mieux dans le noir.');tone(200,1,.3,'sawtooth',0,30);}
-  if(n===8){moveTarget();patronMsg('Les bips ne sont plus forcément les tiens.');}
+  if(n===8){moveTarget();patronMsg('Les bips ne sont plus forcément les tiens. Écoute celui de '+char.first+'.');}
   if(n===5)showToast('Mi-parcours : 5/10 articles !');
-  if(n===10){showToast('Inventaire complet ! Va badger.');termM.color.setHex(0x22ff88);termM.emissive.setHex(0x22ff88);patronMsg('Inventaire complet. Badge. Ne traîne pas.',true);tone(880,.5,.2,'sine');jumpscare(5);}
+  if(n===10){showToast('Inventaire complet ! Va badger.');termM.color.setHex(0x22ff88);termM.emissive.setHex(0x22ff88);patronMsg('Inventaire complet. Badge. Ne traîne pas. La pointeuse connaît déjà '+char.first+' Varenne.',true);tone(880,.5,.2,'sine');jumpscare(5);}
   if(n===2)jumpscare(1);
   if(n===4)jumpscare(2);
   if(n===6)jumpscare(3);
@@ -1120,16 +1120,16 @@ function throwCan(){
 function toggleLamp(){if(mode!=='play')return;if(!S.lamp&&S.battery<=0){say('Batterie vide. Scanne un article pour recharger.',3);return;}S.lamp=!S.lamp;tone(220,.06,.1);syncButtons();}
 function syncButtons(){$('bRun').className='tb'+(run?' on':'');$('bCrouch').className='tb'+(crouch?' on':'');$('bLamp').className='tb'+(S&&S.lamp?' on':'');$('bRecord').className='tb'+(S&&S.camOn?' on':'');}
 var PHOTO_CLUES=[
-  "La chèvre du logo a six disparitions dans ses yeux.",
-  "Le matricule 0000 appartient au Patron.",
-  "03:33 est l'heure de la dernière pointeuse.",
-  "Le Pisteur porte ton numéro de sécurité.",
-  "La photo d'équipe date de ta naissance.",
-  "Le Gérant signe avec ton prénom.",
-  "Les cartons respirent au rythme de ta respiration.",
-  "La sortie donne sur le rayon où tu es né.",
-  "Le Patron n'a jamais existé : c'est toi qui signes.",
-  "Nuit 0 : quelqu'un d'autre porte déjà ton badge."
+  "La chèvre du logo cligne des yeux quand tu scannes.",
+  "Le matricule 0000 est celui du Patron, mais la paie porte la tienne.",
+  "03:33 est l'heure à laquelle Varenne a signé pour la première fois.",
+  "Le Pisteur porte le badge de ton ancien poste de sécurité.",
+  "La photo d'équipe de 1987 contient ton visage raturé.",
+  "Le Gérant répète ta calligraphie, jamais ta voix.",
+  "Les cartons respirent parce qu'ils contiennent des noms, pas des articles.",
+  "La sortie donne sur le bureau du Patron, pas sur la rue.",
+  "Le Patron est le prochain intérimaire : ton dossier est déjà complet.",
+  "Nuit 0 : Varenne est toi, et le Gérant est celui qui te remplace."
 ];
 function camClock(){var t=3*3600+33*60+Math.floor(S.time),h=Math.floor(t/3600)%24,m=Math.floor(t/60)%60,s=t%60;return ('0'+h).slice(-2)+':'+('0'+m).slice(-2)+':'+('0'+s).slice(-2);}
 function toggleCam(){
@@ -1306,7 +1306,7 @@ function lockerThreat(dt,holding){
   if(ck){
     if(S.ai==='chase'||S.ai==='rage')S.check=null;
     else if(Math.hypot(c.x-ck.back.x,c.z-ck.back.z)<1.5){
-      if(!ck.t){clang();caption('il secoue un casier');}
+      if(!ck.t){for(var si=0;si<3;si++)noise(.08,.22,140,panOf(ck.back.x,ck.back.z),1,null,si*.35);clang();}
       ck.t+=dt;
       if(ck.t>2.6){S.check=null;S.wander=null;if(S.hidden&&S.hidden.idx===ck.idx&&S.lockerUse[ck.idx]>=3)found('il connaît ce casier');}
     }else if((ck.age+=dt)>15)S.check=null;
@@ -1387,7 +1387,11 @@ var LORE_BONUS=[
   "La chèvre du logo n'a jamais cligné des yeux sur aucune photo.",
   "Le prénom {prénom} apparaît sur une paie de 1987. La date est ta date de naissance.",
   "Le Pisteur porte le matricule {mat}. C'est le tien.",
-  "Le Patron signe toutes ses notes avec ta calligraphie."
+  "Le Patron signe toutes ses notes avec ta calligraphie.",
+  "Le Patron signe avec une encre qui met du temps à sécher.",
+  "La chèvre du logo porte le matricule de chaque intérimaire.",
+  "Le Pisteur s'arrête seulement quand tu lis son nom.",
+  "03:33 est l'heure à laquelle le magasin ouvre ses yeux."
 ];
 var NSPOTS=[[-7.5,4],[2.5,-12],[7.5,12],[-12.3,-3],[12.3,-2],[2.5,6],[-2.5,-16],[7.5,-5],[-7.5,-13],[0,0],[12.3,14],[-12.3,10]];
 var paperT=tex(64,80,function(g){g.fillStyle='#d9d3bd';g.fillRect(0,0,64,80);g.fillStyle='#3a352b';for(var y=14;y<70;y+=8)g.fillRect(8,y,rnd(24,48),2);g.fillStyle='rgba(120,10,8,.6)';g.beginPath();g.arc(46,60,9,0,7);g.fill();});
@@ -1416,6 +1420,7 @@ function openNote(i){
   if(hasReward('cahier')&&S)S.mind=clamp(S.mind+10,0,100);
   $('nTitle').textContent=NOTES[i][0];$('nText').textContent=txt;$('nCount').textContent='Dossier '+got.length+'/11';
   mode='note';keys={};run=false;clearStick();muteLoops();show('note');unlockMouse();noise(.3,.12,3000,0,1,1200);
+  if(got.length===11)patronMsg(char.first+', tu as lu tout. Ne badge pas encore.',true);
 }
 function showDossier(){
   var got=readNotes(),ends=store.get('ends')||[],box_=$('dossier');box_.textContent='';
@@ -1758,7 +1763,7 @@ function update(dt){
     var dx=(-Math.sin(y)*f+Math.cos(y)*s)*sp,dz=(-Math.cos(y)*f-Math.sin(y)*s)*sp;
     if(free(p.x+dx,p.z))p.x+=dx;
     if(free(p.x,p.z+dz))p.z+=dz;
-    if((S.step-=dt)<0){S.step=low?1.05:sprint?.32:.56;tone(low?62:sprint?100:85,.07,low?.025:sprint?.14:.06,'triangle');if(low)caption('pas étouffés');}
+    if((S.step-=dt)<0){S.step=low?1.05:sprint?.32:.56;var fp=rnd(.92,1.08);tone((low?62:sprint?100:85)*fp,.07,low?.025:sprint?.14:.06,'triangle');noise(.05,low?.015:sprint?.07:.035,low?400:rnd(900,1800),0,2,low?250:null);}
   }
   if(!S.hidden)p.y+=((low?1.0:1.65)-p.y)*Math.min(1,dt*10);
   if(S.lamp){S.battery=Math.max(0,S.battery-dt*.5);if(S.battery<25&&!S._batWarned){S._batWarned=true;say('Lampe faible : cherche une pile verte ou scanne.',3);}if(!S.battery){S.lamp=false;say('Batterie vide. Scanne pour recharger.',4);syncButtons();}}
@@ -1786,7 +1791,9 @@ function update(dt){
     if(k>=1){
       if(stalker.on)stalker.pause=3;
       if(!S.silentCan){S.heard={x:fl.x,z:fl.z};S.last=S.heard;S.why='une canette';S.whyT=4;S.lure=6;S.repath=0;}
-      S.silentCan=false;S.fly=null;tone(2100,.12,.25,'square',panOf(fl.x,fl.z),900);caption('canette qui tombe');}}
+      S.silentCan=false;S.fly=null;
+      for(var bi=0;bi<5;bi++)noise(.05,.12,1800+bi*220,panOf(fl.x,fl.z),4,null,bi*.09);
+      tone(900,.5,.08,'sine',panOf(fl.x,fl.z),400);}}
   S.lure-=dt;
 
   var old=S.ai;
@@ -1958,7 +1965,7 @@ function update(dt){
   if(moving&&!S.hidden)p.y+=Math.sin(S.time*(sprint?15:9))*(sprint?.022:.01);
   if((S.tired||S.hidden&&dist<6)&&Math.random()<dt*1.2)noise(.55,.1,600,0,2,350);
 
-  var el=$('dir');el.style.opacity=(opt.sub&&close)?clamp(1-dist/12,.25,.9):0;
+  var el=$('dir');el.style.opacity=((opt.sub||(S&&S.forcedSub))&&close)?clamp(1-dist/12,.25,.9):0;
   if(close)el.style.transform='rotate('+Math.atan2(panOf(c.x,c.z),(function(){var fw=forward();return (fw.x*(c.x-p.x)+fw.z*(c.z-p.z))/((dist||1)*(Math.hypot(fw.x,fw.z)||1))})())+'rad)';
   S.dark-=dt;var blackout=S.dark>0;hemi.intensity=(blackout?.11:.28)*opt.bright;
   neons.forEach(function(nn,i){var flick=Math.hypot(nn.x-c.x,nn.z-c.z)<8&&Math.sin(S.time*11+nn.z)>.2;
@@ -2131,7 +2138,7 @@ function saveFiche(){
 function syncOptSummary(){
   var el=$('optSummary');if(!el)return;
   var tags=[];
-  if(opt.sub)tags.push('Sous-titres');
+  if(opt.sub)tags.push('Indicateur directionnel');
   if(opt.radar)tags.push('Radar');
   if(opt.inv)tags.push('Axe inversé');
   if(!opt.scares)tags.push('Sursauts atténués');
