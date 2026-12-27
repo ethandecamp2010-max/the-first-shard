@@ -156,7 +156,7 @@ label{display:flex;justify-content:space-between;align-items:center;gap:12px;pad
   <div class="row" id="diffs"><button type="button" class="btn" data-d="0">Tranquille</button><button type="button" class="btn" data-d="1">Normal</button><button type="button" class="btn" data-d="2">Cauchemar</button></div>
   <div class="row" id="ngs" hidden><span class="small">Nuit :</span><button type="button" class="btn" data-n="0">Nuit</button><button type="button" class="btn" data-n="1">Nuit+</button><button type="button" class="btn" data-n="2">Nuit++</button></div>
   <button type="button" class="btn main" id="startBtn">Prendre mon poste</button>
-  <button type="button" class="btn" id="prologueBtn" hidden>Nuit 0 · prologue</button>
+  <button type="button" class="btn" id="prologueBtn" hidden>Nuit 0 · prologue 5 min</button>
   <p class="small" id="help"></p>
   <p class="small" id="best"></p>
   <p class="small" id="optSummary"></p>
@@ -1011,7 +1011,7 @@ function reset(){
   S._batWarned=false;S.cells=0;S.canThrows=0;S.pingT=0;S._lastLocked=false;_lastHud={};resetTraps();resetFake();resetNotes();
   S.mind=100;S.envers=false;S.enversT=0;S.noirT=0;S.stalkerBack=0;S.gSpeedBonus=0;S.gAntSpeed=1;S.sprintBonus=1;S.gVol=1;S.forcedSub=false;
   S.patronSched=[];S.chaseMsg=false;S.casierMsg=false;S.corrupt=0;S.whisT=10;S.stalkerScan=5;S.silentCan=false;S.neonOff={};S.enversSeen=false;
-  S.camOn=false;S.photos=0;S.photoBonus=false;S.silence=0;S.silenceCd=rnd(35,70);S.shock=-1;S.ambEvents={};S.prologue=false;S.finale0333=0;S.finaleWhite=0;S.blur=0;
+  S.camOn=false;S.photos=0;S.photoBonus=false;S.silence=0;S.silenceCd=rnd(35,70);S.shock=-1;S.ambEvents={};S.prologue=false;S.prologueReady=false;S.finale0333=0;S.finaleWhite=0;S.blur=0;
   corruptObjs.forEach(function(m){scene.remove(m);});corruptObjs.length=0;
   (function(){var g=tTex.image.getContext('2d');g.fillStyle='#eee9da';g.fillRect(16,76,96,40);g.fillStyle='#111';g.font='bold 13px monospace';g.textAlign='center';g.fillText('4,99 €',64,113);tTex.needsUpdate=true;})();
   stalker.on=false;stalker.g.position.y=-9;stalker.pause=0;stalker.route=[];
@@ -1038,7 +1038,7 @@ function aimed(){
 }
 function nearLocker(){for(var i=0;i<lockers.length;i++)if(Math.hypot(camera.position.x-lockers[i].x,camera.position.z-lockers[i].z)<1.7)return lockers[i];return null;}
 function nearTerminal(){return Math.hypot(camera.position.x,camera.position.z-19.6)<2.4;}
-function actionName(){if(S.hidden)return 'SORTIR';if(!S.escape&&nearLocker())return 'SE CACHER';if(S.scans>=(S.prologue?5:10)&&!S.escape&&nearTerminal())return 'BADGER';return S.camOn?'PHOTO':'SCANNER';}
+function actionName(){if(S.hidden)return 'SORTIR';if(!S.escape&&nearLocker())return 'SE CACHER';if(S.scans>=(S.prologue?5:10)&&(!S.prologue||S.time>=300)&&!S.escape&&nearTerminal())return 'BADGER';return S.camOn?'PHOTO':'SCANNER';}
 
 function action(){
   if(mode!=='play')return;
@@ -1056,11 +1056,15 @@ function action(){
   tone(1000,.14,.14);buzz(30);S.reveal=2;
   alertNoise(c.x,c.z,'ton bip',16);
   if(!hit.t){say(hit.far?'Trop loin. Approche-toi.':'Aucun article jaune dans le viseur.',2);return;}
-  var t=hit.t;if(t.fake){scanFake();return;}if(S.prologue&&S.scans>=5){say('Cinq articles suffisent. Va badger.',2);return;}t.done=true;t.mesh.visible=false;t.mark.visible=false;
+  var t=hit.t;if(t.fake){scanFake();return;}if(S.prologue&&S.scans>=5){say(S.time>=300?'La pointeuse t\'attend. Va badger.':'Cinq articles suffisent. Survis encore '+Math.ceil(300-S.time)+' s.',2);return;}t.done=true;t.mesh.visible=false;t.mark.visible=false;
   S.scans++;S.battery=Math.min(100,S.battery+22);tone(1500,.25,.15,'sine');buzz([30,40,60]);say('Article '+S.scans+'/'+(S.prologue?5:10)+' enregistré.');
   if(opt.mind)S.mind=clamp(S.mind+10,0,100);
   if(S.envers){setEnvers(false);say('L\'Envers se referme.',2);}
   events();
+}
+function prologueReadyCheck(){
+  if(!S.prologue||S.prologueReady||S.scans<5||S.time<300)return;
+  S.prologueReady=true;termM.color.setHex(0x22ff88);termM.emissive.setHex(0x22ff88);patronMsg('La pointeuse s\'éveille. Badge. Ne signe pas.');tone(880,.5,.2,'sine');showToast('Prologue : badge disponible !');
 }
 function moveTarget(){var left=targets.filter(function(t){return !t.done});if(!left.length)return;putTarget(left[Math.random()*left.length|0],farSlot(5));}
 /* ---------- V8 : sauts scriptés et micro-modifications ---------- */
@@ -1090,7 +1094,7 @@ function corrupt(n){
 }
 function events(){
   var n=S.scans;
-  if(S.prologue){if(n===5){termM.color.setHex(0x22ff88);termM.emissive.setHex(0x22ff88);patronMsg('Cinq articles. La pointeuse attend. Ne signe pas.');tone(880,.5,.2,'sine');showToast('Prologue : 5/5 articles !');}return;}
+  if(S.prologue){if(n===5){patronMsg('Cinq articles. La pointeuse attend l\'heure.');showToast('Prologue : 5/5 articles !');}prologueReadyCheck();return;}
   if(n===2||n===4||n===6)wakeClient();
   if(n===6||(n===9&&opt.diff===2))S.rushAt=S.time+9;
   if(n===S.stalkerScan)spawnStalker();
@@ -1587,10 +1591,12 @@ function start(prologue){
     if(!prologue&&opt.ngplus>=1)S.gSpeedBonus=.15;
     if(!prologue&&opt.ngplus>=2)S.gSpeedBonus=.25;
     S.stalkerScan=prologue?999:opt.ngplus>=2?2:opt.ngplus>=1?3:5;
+    if(prologue)S.gSpeedBonus=-.15;
     S.patronSched=prologue?[
       [2,'Nuit 0. Tu es Varenne, la veille de ta première nuit.'],
       [6,'Scanne 5 articles, puis badge. Ne laisse pas la pointeuse imprimer ton nom.'],
-      [11,'PS : aujourd\'hui, tu ne sais pas encore que tu es le Gérant.']
+      [11,'PS : aujourd\'hui, tu ne sais pas encore que tu es le Gérant.'],
+      [295,'Il reste cinq secondes. Ne signe rien.']
     ]:[
       [2,'Bienvenue à l\'AgroStock, '+char.first+'. Ton badge est à la borne verte au fond. Bonne nuit.'],
       [6,'Rappel : 10 articles jaunes, puis badge. Le Gérant fait sa ronde.'],
@@ -1672,7 +1678,7 @@ function secretReady(){
 }
 function badge(){
   tone(80,2.5,.35,'sawtooth');
-  if(S.prologue){showEnd('PROLOGUE','Nuit 0. Varenne signe la mention SOLDÉ. La pointeuse imprime ton nom avant que tu l\'aies écrit. Derrière la porte, quelqu\'un commence sa première nuit.',again);return;}
+  if(S.prologue){showEnd('PROLOGUE','Nuit 0. Cinq minutes passées. Varenne signe la mention SOLDÉ. La pointeuse imprime ton nom avant que tu l\'aies écrit. Derrière la porte, quelqu\'un commence sa première nuit.',again);return;}
   var ch=[
     ['Refuser et fuir',function(){escape();}],
     ['Accepter : soldé',function(){var r=record();showEnd('SOLDÉ','Bienvenue dans l\'équipe, '+char.first+' Varenne, matricule '+char.mat+'. Demain soir, un intérimaire arrivera, et c\'est toi qui pousseras le chariot.'+r,again);}]
@@ -1815,7 +1821,7 @@ function update(dt){
         if(free(hx,hz)&&los(p.x,p.z,hx,hz,.6)){ghost.position.set(hx,0,hz);S.ghostT=1.1;break;}}}
   }
   if(S.patronSched.length&&S.time>=S.patronSched[0][0])patronMsg(S.patronSched.shift()[1]);
-  if(!S.prologue)scriptedAmbience();
+  if(!S.prologue)scriptedAmbience();else prologueReadyCheck();
   stepNotes(dt);if(mode!=='play')return;
   stepRush(dt);if(mode!=='play')return;
   fake.mesh.scale.set(1+Math.sin(S.time*2.1)*.05,1+Math.sin(S.time*2.1+.6)*.07,1+Math.sin(S.time*2.1)*.04);
@@ -1981,6 +1987,15 @@ function near(o,r){for(var i=0;i<30;i++){var x=o.x+rnd(-r,r),z=o.z+rnd(-r,r);if(
 var NAMES={patrol:'Patrouille',alert:'Alerte',search:'Il te cherche',chase:'CHASSE',rage:'FUITE'};
 var _lastHud={};
 function setTxt(id,val){if(_lastHud[id]!==val){_lastHud[id]=val;var el=$(id);if(el)el.textContent=val;}}
+function objectiveText(){
+  if(S.escape)return 'FUIS VERS LA SORTIE VERTE !';
+  if(S.prologue){
+    if(S.prologueReady||(S.scans>=5&&S.time>=300))return 'Badge à la borne verte (fond)';
+    if(S.scans>=5)return 'Survis encore '+Math.ceil(300-S.time)+' s avant le badge';
+    return 'Objectif : '+(5-S.scans)+' article(s) · survive 5 min';
+  }
+  return S.scans>=10?'Badge à la borne verte (fond)':('Objectif : '+(10-S.scans)+' article(s) restant(s)');
+}
 function hud(dt){
   setTxt('count',S.scans+'/'+(S.prologue?5:10));
   setTxt('state',S.escape?'Sortie : '+Math.ceil(S.escape)+' s':(S.hidden?'Caché':NAMES[S.ai])+(S.whyT>0&&S.why&&!S.hidden&&S.ai!=='patrol'?' · '+S.why:''));
@@ -1997,7 +2012,7 @@ function hud(dt){
   var _ner=(opt.mind?Math.round(S.mind):100)+'%';if(_lastHud.ner!==_ner){_lastHud.ner=_ner;$('gNer').style.width=_ner;$('gNer').style.background=!opt.mind?'#555':S.mind<25?'#ff3b30':S.mind<50?'#ffd60a':'#b79cff';}
   setTxt('cans',String(S.cans));
   setTxt('cells',String(S.cells||0));
-  setTxt('obj',(S.escape?'FUIS VERS LA SORTIE VERTE !':(S.scans>=(S.prologue?5:10)?'Badge à la borne verte (fond)':('Objectif : '+((S.prologue?5:10)-S.scans)+' article(s) restant(s)')))+(opt.ngplus?' · Nuit+'+opt.ngplus:''));
+  setTxt('obj',objectiveText()+(opt.ngplus?' · Nuit+'+opt.ngplus:''));
   $('danger').style.opacity=S.ai==='chase'||S.ai==='rage'?.5:Math.max(0,S.susp-60)/100;
   var _locked=!S.hidden&&!S.escape&&!!((S._aim||aimed()).t);
   $('cross').className=_locked?'lock':'';
