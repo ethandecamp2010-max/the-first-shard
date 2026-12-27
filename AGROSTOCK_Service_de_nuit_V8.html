@@ -116,6 +116,18 @@ label{display:flex;justify-content:space-between;align-items:center;gap:12px;pad
 .card.on{opacity:1;border-color:var(--tag);color:var(--tag)}
 .card b{display:block;font-size:12px;margin-bottom:3px}
 #ngs .btn.on{background:var(--alarm);border-color:var(--alarm);color:#fff}
+/* ---------- Commandes tactiles en grille et casiers ---------- */
+#touchButtons{position:fixed;right:calc(10px + env(safe-area-inset-right,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:12;display:grid;grid-template-columns:repeat(3,72px);grid-auto-rows:72px;gap:8px;pointer-events:none}
+#touchButtons .tb{position:static!important;right:auto!important;bottom:auto!important;width:64px;height:64px;font-size:11px;pointer-events:auto;align-self:center;justify-self:center}
+#touchButtons #bAct{width:80px;height:80px;font-size:13px;grid-column:3;grid-row:3}
+#touchButtons #bRun{grid-column:2;grid-row:3}
+#touchButtons #bCrouch{grid-column:2;grid-row:2}
+#touchButtons #bLamp{grid-column:3;grid-row:2}
+#touchButtons #bCan{grid-column:1;grid-row:2}
+#touchButtons #bBack{grid-column:1;grid-row:1}
+#touchButtons #bRecord{grid-column:2;grid-row:1}
+#slits{background:linear-gradient(to right,#000 0 9%,transparent 24% 76%,#000 91%),repeating-linear-gradient(to bottom,rgba(0,0,0,.96) 0 1.1vh,transparent 1.1vh 3.4vh);opacity:.96}
+@media (max-height:520px){#touchButtons{grid-template-columns:repeat(3,60px);grid-auto-rows:60px;gap:6px}#touchButtons .tb{width:54px;height:54px;font-size:10px}#touchButtons #bAct{width:64px;height:64px;font-size:12px}}
 </style>
 </head>
 <body>
@@ -143,8 +155,10 @@ label{display:flex;justify-content:space-between;align-items:center;gap:12px;pad
   <button type="button" class="tb" id="bPause" aria-label="Pause">II</button>
   <div id="touch" hidden>
     <div id="stick" hidden></div><div id="knob" hidden></div>
-    <button type="button" class="tb" id="bAct">SCANNER</button><button type="button" class="tb" id="bRun">Courir</button>
-    <button type="button" class="tb" id="bCrouch">Accroupi</button><button type="button" class="tb" id="bLamp">Lampe</button><button type="button" class="tb" id="bCan">Canette</button><button type="button" class="tb" id="bBack" aria-label="Regarder derrière">Derrière</button><button type="button" class="tb" id="bRecord" aria-label="Caméscope">Cam</button>
+    <div id="touchButtons">
+      <button type="button" class="tb" id="bAct">SCANNER</button><button type="button" class="tb" id="bRun">Courir</button>
+      <button type="button" class="tb" id="bCrouch">Accroupi</button><button type="button" class="tb" id="bLamp">Lampe</button><button type="button" class="tb" id="bCan">Canette</button><button type="button" class="tb" id="bBack" aria-label="Regarder derrière">Derrière</button><button type="button" class="tb" id="bRecord" aria-label="Caméscope">Cam</button>
+    </div>
   </div>
 </div>
 
@@ -407,9 +421,10 @@ box(.18,.2,.04,steelDark,-.14,.78,-.17,termG);
 
 // Casiers industriels multi-pièces numérotés
 var lockers=[{x:-14.55,z:-7},{x:-14.55,z:7},{x:14.55,z:-7},{x:14.55,z:7},{x:-14.55,z:16},{x:14.55,z:-16}];
+var lockerGroups=[];
 lockers.forEach(function(k,idx){
   var side=k.x<0?1:-1;
-  var lkG=new THREE.Group();lkG.position.set(k.x,0,k.z);scene.add(lkG);
+  var lkG=new THREE.Group();lkG.position.set(k.x,0,k.z);scene.add(lkG);lockerGroups.push(lkG);
   var lkBodyM=phong({map:metalTex,color:0x4a5b66,shininess:22,specular:0x334455});
   box(.88,.12,1.08,steelDark,0,.06,0,lkG); // plinthe sol
   box(.82,2.14,1.0,lkBodyM,0,1.19,0,lkG); // caisson
@@ -1015,7 +1030,7 @@ function reset(){
   S.camOn=false;S.photos=0;S.photoBonus=false;S.silence=0;S.silenceCd=rnd(35,70);S.shock=-1;S.ambEvents={};S.prologue=false;S.prologueReady=false;S.finale0333=0;S.finaleWhite=0;S.blur=0;
   corruptObjs.forEach(function(m){scene.remove(m);});corruptObjs.length=0;
   (function(){var g=tTex.image.getContext('2d');g.fillStyle='#eee9da';g.fillRect(16,76,96,40);g.fillStyle='#111';g.font='bold 13px monospace';g.textAlign='center';g.fillText('4,99 €',64,113);tTex.needsUpdate=true;})();
-  stalker.on=false;stalker.g.position.y=-9;stalker.pause=0;stalker.route=[];
+  stalker.on=false;stalker.g.position.y=-9;stalker.pause=0;stalker.route=[];lockerGroups.forEach(function(g){g.rotation.z=0;});
   patronUnread=0;$('phoneBadge').hidden=true;$('patron').style.display='none';if(patronTimer){clearTimeout(patronTimer);patronTimer=null;}
   if(typeof scannerG!=='undefined')scannerG.visible=true;
   if(_toastTimer){clearTimeout(_toastTimer);_toastTimer=null;}
@@ -1046,8 +1061,8 @@ function action(){
   if(a==='SORTIR'){camera.position.set(S.hidden.back.x,1.65,S.hidden.back.z);S.hidden=null;run=false;syncButtons();$('slits').hidden=true;tone(70,.35,.35,'sine');noise(.25,.25,180,0,1);return;}
   if(a==='SE CACHER'){var k=nearLocker(),side=k.x<0?1:-1;
     S.sawHide=S.time-S.seenAt<.6;
-    var idx=lockers.indexOf(k);S.lockerUse[idx]++;run=false;syncButtons();if(S.lockerUse[idx]===2)S.why='';
-    S.hidden={k:k,idx:idx,back:{x:k.x+side*1.1,z:k.z}};camera.position.set(k.x+side*.52,1.55,k.z);camera.rotation.set(0,-side*Math.PI/2,0);
+    var idx=lockers.indexOf(k);S.lockerUse[idx]++;run=false;if(S.lockerUse[idx]===2)S.why='';
+    S.hidden={k:k,idx:idx,back:{x:k.x+side*1.1,z:k.z}};camera.position.set(k.x+side*.52,1.55,k.z);camera.rotation.set(0,-side*Math.PI/2,0);syncButtons();
     $('slits').hidden=false;creak();tone(90,.25,.25,'triangle');noise(.12,.15,900,0,2,null,.15);say(S.sawHide?'Il t\'a vu entrer.':S.lockerUse[idx]>2?'Encore ce casier ? Il s\'en souvient.':'Ne bouge plus.',3);return;}
   if(a==='BADGER'){badge();return;}
   if(S.escape)return;
@@ -1118,7 +1133,8 @@ function throwCan(){
   S.cans--;S.canThrows=(S.canThrows||0)+1;S.fly={x0:p.x,z0:p.z,x:x,z:z,t:0};tone(400,.1,.12,'triangle');
 }
 function toggleLamp(){if(mode!=='play')return;if(!S.lamp&&S.battery<=0){say('Batterie vide. Scanne un article pour recharger.',3);return;}S.lamp=!S.lamp;tone(220,.06,.1);syncButtons();}
-function syncButtons(){$('bRun').className='tb'+(run?' on':'');$('bCrouch').className='tb'+(crouch?' on':'');$('bLamp').className='tb'+(S&&S.lamp?' on':'');$('bRecord').className='tb'+(S&&S.camOn?' on':'');}
+function syncLockersUI(){var hidden=!!(S&&S.hidden);['bCan','bLamp','bCrouch','bRecord','bBack'].forEach(function(id){var el=$(id);if(el)el.hidden=hidden;});}
+function syncButtons(){$('bRun').className='tb'+(run?' on':'');$('bCrouch').className='tb'+(crouch?' on':'');$('bLamp').className='tb'+(S&&S.lamp?' on':'');$('bRecord').className='tb'+(S&&S.camOn?' on':'');syncLockersUI();}
 var PHOTO_CLUES=[
   "La chèvre du logo cligne des yeux quand tu scannes.",
   "Le matricule 0000 est celui du Patron, mais la paie porte la tienne.",
@@ -1304,12 +1320,12 @@ function planCheck(near_){
 function lockerThreat(dt,holding){
   var c=cart.position,ck=S.check;
   if(ck){
-    if(S.ai==='chase'||S.ai==='rage')S.check=null;
+    if(S.ai==='chase'||S.ai==='rage'){S.check=null;lockerGroups[ck.idx].rotation.z=0;}
     else if(Math.hypot(c.x-ck.back.x,c.z-ck.back.z)<1.5){
       if(!ck.t){for(var si=0;si<3;si++)noise(.08,.22,140,panOf(ck.back.x,ck.back.z),1,null,si*.35);clang();}
-      ck.t+=dt;
-      if(ck.t>2.6){S.check=null;S.wander=null;if(S.hidden&&S.hidden.idx===ck.idx&&S.lockerUse[ck.idx]>=3)found('il connaît ce casier');}
-    }else if((ck.age+=dt)>15)S.check=null;
+      ck.t+=dt;lockerGroups[ck.idx].rotation.z=Math.sin(S.time*38)*.018;
+      if(ck.t>2.6){lockerGroups[ck.idx].rotation.z=0;S.check=null;S.wander=null;if(S.hidden&&S.hidden.idx===ck.idx&&S.lockerUse[ck.idx]>=3)found('il connaît ce casier');}
+    }else if((ck.age+=dt)>15){lockerGroups[ck.idx].rotation.z=0;S.check=null;}
   }
   if((S.checkCd-=dt)<0){S.checkCd=rnd(28,45);var u=-1;for(var i=0;i<lockers.length;i++)if(S.lockerUse[i]>1&&(u<0||S.lockerUse[i]>S.lockerUse[u]))u=i;if(u>=0&&S.ai==='patrol'){planCheck(lockers[u]);say('Le Gérant vérifie les casiers.',3);}}
   if(!S.hidden||S.ai==='chase'){S.breathHeard=0;return;}
