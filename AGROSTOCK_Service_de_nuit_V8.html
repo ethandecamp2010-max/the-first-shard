@@ -395,6 +395,7 @@ var shelfM=phong({map:metalTex}),boardM=phong({color:0x59615a});
 [-10,-5,0,5,10].forEach(function(x){[[-12,-2],[2,12]].forEach(function(zz){
   var z0=zz[0],z1=zz[1],len=z1-z0,mid=(z0+z1)/2;shelves.push({x:x,z0:z0,z1:z1});
   box(1,1.85,len,shelfM,x,.925,mid);
+  var shelfShadow=add(new THREE.PlaneGeometry(1.8,len),basic({map:shadowTex,transparent:true,depthWrite:false,opacity:.38}),x,.011,mid);shelfShadow.rotation.x=-Math.PI/2;
   [.25,.76,1.31,1.86].forEach(function(y){box(1.5,.05,len,boardM,x,y,mid)});
   [-.63,.63].forEach(function(dx){[.45,.96,1.51].forEach(function(y){for(var z=z0+.4;z<z1;z+=.7)slots.push({x:x+dx,y:y,z:z,c:Math.random()*4|0,i:0,rot:rnd(-.12,.12),taken:false});});});
 });});
@@ -610,9 +611,10 @@ box(.34,.18,.38,phong({map:plain[2],color:0x786f58}),0,.36,.08,trolley); // cais
 });
 box(.76,.055,.055,cartMetal,0,1.10,-.44,trolley);
 // 4 roues au sol
+var cartWheels=[];
 [-.30,.30].forEach(function(wx){[-.34,.34].forEach(function(wz){
   var wh=add(new THREE.CylinderGeometry(.11,.11,.05,12),cartRubber,wx,.11,wz,trolley);
-  wh.rotation.z=Math.PI/2;
+  wh.rotation.z=Math.PI/2;cartWheels.push(wh);
 });});
 var beacon=add(new THREE.CylinderGeometry(.045,.055,.09,10),basic({color:0xff2a20}),0,1.18,-.44,trolley);
 var red=new THREE.PointLight(0x88b0a2,.22,5.2);red.position.set(0,1.95,.55);
@@ -624,6 +626,7 @@ var walk=0,twitch=0,tw=0;
 function animate(dt,moved,angry){
   walk+=moved*3.8+dt*.5;var wq=angry?Math.floor(walk*2.6)/2.6:walk;var amp=moved>0?(angry?.68:.42):.03;
   legs.forEach(function(l,i){var w=wq+i*Math.PI;l.hip.rotation.x=Math.sin(w)*amp-.10;l.knee.rotation.x=Math.max(0,-Math.cos(w))*amp*1.1+.16;});
+  cartWheels.forEach(function(w){w.rotation.x+=moved*5;});
   // Mains repliées naturellement sur la barre du chariot (z ~ .48)
   arms.forEach(function(a,i){
     var w=wq+i*Math.PI;
@@ -1516,13 +1519,14 @@ function showProgression(){
 }
 
 /* ---------- l'Envers ---------- */
-var fogTo=new THREE.Color(),envM=basic({map:smearTex,transparent:true,depthWrite:false,color:0xcc4444}),envS=[];
+var fogTo=new THREE.Color(),envM=basic({map:smearTex,transparent:true,depthWrite:false,color:0xcc4444}),envS=[],envWalls=[];
 for(var ei=0;ei<36;ei++){var em=add(new THREE.PlaneGeometry(rnd(1,2.6),rnd(2,5)),envM,[-12.5,-7.5,-2.5,2.5,7.5,12.5][ei%6]+rnd(-1,1),.012+ei*.0001,rnd(-18,18));em.rotation.set(-Math.PI/2,0,rnd(0,3));em.visible=false;envS.push(em);}
+[[-14.94,2.1,-8,Math.PI/2],[14.94,2.1,8,-Math.PI/2],[-7.5,2.1,-19.94,0],[7.5,2.1,19.94,Math.PI]].forEach(function(q){var m=add(new THREE.PlaneGeometry(4,2.4),envM,q[0],q[1],q[2]);m.rotation.y=q[3];m.visible=false;envWalls.push(m);});
 function setEnvers(on){
   if(S)S.envers=on;
   wallM.color.setHex(on?0xc0503a:0xffffff);floorM.color.setHex(on?0xa04a3a:0xffffff);floorM.shininess=on?110:72;floorM.specular.setHex(on?0x8a4a3a:0x36493d);hemi.color.setHex(on?0xff5a40:0x84a3ad);rimLight.color.setHex(on?0xff3020:0x9ec9be);
   neons.forEach(function(n){n.l.color.setHex(on?0xff3a22:0x9bc8d0);n.tube.material.color.setHex(on?0xff6a40:0xc8ffe2);});
-  envS.forEach(function(m){m.visible=on;});
+  envS.forEach(function(m){m.visible=on;});envWalls.forEach(function(m){m.visible=on;});
   mistM.color.setHex(on?0x8a2a20:0x4c6e68);
 }
 
@@ -1598,7 +1602,7 @@ var fxT=0;
 function draw(dt){
   fxT+=dt;var cam=activeCam();
   mist.forEach(function(s,i){s.position.x=s.userData.x+Math.sin(fxT*.12+i)*1.4;});
-  mistG.visible=!opt.eco;
+  mistG.visible=!opt.eco;cinemaDetails.visible=!opt.eco;
   if(mode==='menu'){U.fear.value=.12;U.warp.value=0;U.sat.value=.9;U.con.value=1.1;U.bri.value=1.05;U.tint.value.set(1,1,1);U.cctv.value=0;U.flash.value=0;U.heart.value=0;U.shock.value=-1;U.blur.value=0;U.glitch.value=(opt.scares&&!opt.reduceMotion&&Math.sin(fxT*1.7)*Math.sin(fxT*.63)>.9)?.5:0;}
   if(opt.eco){renderer.setRenderTarget(null);renderer.render(scene,cam);return;}
   U.t.value=fxT%100;U.off.value.set(Math.random(),Math.random());renderer.getDrawingBufferSize(U.res.value);
@@ -1621,6 +1625,17 @@ var pipeM=phong({color:0x2b332f,shininess:40,specular:0x556660});
 [-12.2,-3.4,7.6].forEach(function(x,i){var pi=add(new THREE.CylinderGeometry(.11+i*.02,.11+i*.02,39,10),pipeM,x,3.55,0);pi.rotation.x=Math.PI/2;});
 var cableM=basic({color:0x050606});
 for(var ci=0;ci<34;ci++){var len=rnd(.3,1.25),cb=add(new THREE.CylinderGeometry(.012,.012,len,4),cableM,rnd(-13,13),4.1-len/2,rnd(-18,18));cb.rotation.z=rnd(-.2,.2);}
+var cinemaDetails=group(0,0,0,scene),plasticStrips=[];
+var cardboardM=phong({map:plain[2],color:0x8a7654,shininess:8}),palletM=phong({color:0x4a3828,shininess:12});
+[[-10,-8],[10,7],[-5,9],[5,-9]].forEach(function(q){
+  var bg=group(q[0],1.9,q[1],cinemaDetails);box(1.1,.65,.8,cardboardM,0,.325,0,bg);box(.85,.45,.65,cardboardM,.1,.85,.05,bg).rotation.y=.18;box(1.25,.08,.9,palletM,0,.04,0,bg);
+});
+var stainM=basic({map:smearTex,color:0x211a12,transparent:true,opacity:.42,depthWrite:false});
+[[-8,-12,0],[4,4,1.2],[11,15,.4],[-3,17,2]].forEach(function(q){var m=add(new THREE.PlaneGeometry(3.5,2.2),stainM,q[0],4.08,q[1],cinemaDetails);m.rotation.set(Math.PI/2,0,q[2]);});
+var stripM=phong({color:0x9fb5aa,transparent:true,opacity:.22,shininess:80,side:THREE.DoubleSide,depthWrite:false});
+for(var si=0;si<12;si++)plasticStrips.push(add(new THREE.PlaneGeometry(.16,2.7),stripM,-1.32+si*.24,1.42,-19.48,cinemaDetails));
+var baseM=phong({color:0x111713,shininess:20});
+box(29.6,.16,.08,baseM,0,.08,-19.96,cinemaDetails);box(29.6,.16,.08,baseM,0,.08,19.96,cinemaDetails);box(.08,.16,39.6,baseM,-14.96,.08,0,cinemaDetails);box(.08,.16,39.6,baseM,14.96,.08,0,cinemaDetails);
 var securityLEDs=[];
 [[-13.8,3.65,-18.7,.65],[13.8,3.65,18.7,-.65]].forEach(function(q){
   var sg=group(q[0],q[1],q[2],scene);sg.rotation.y=q[3];box(.28,.18,.42,steelDark,0,0,0,sg);box(.06,.3,.06,steelDark,0,.22,0,sg);
@@ -1986,6 +2001,7 @@ function update(dt){
     if(S.scans>0&&S.scans<10)PA.push('Plus que '+(10-S.scans)+' articles. Ensuite, c\'est votre tour.');
     announce(PA[Math.random()*PA.length|0]);}
   hung.forEach(function(g,i){if(Math.abs(g.position.x-p.x)<18&&Math.abs(g.position.z-p.z)<22){g.rotation.z=Math.sin(S.time*.7+i*2)*.045;g.rotation.y=Math.sin(S.time*.23+i)*.8;}});
+  plasticStrips.forEach(function(strip,i){strip.rotation.y=Math.sin(S.time*1.7+i)*.08;strip.rotation.z=Math.sin(S.time*1.1+i*.7)*.025;});envM.opacity=S.envers?.45+Math.sin(S.time*3)*.15:.65;
   var dread=clamp(1-dist/9,0,1);
   // Silent Hill radio static intensity scales with proximity
   music(dt,dist,angry);
