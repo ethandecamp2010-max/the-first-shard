@@ -126,6 +126,7 @@ label{display:flex;justify-content:space-between;align-items:center;gap:12px;pad
 #touchButtons #bCan{grid-column:1;grid-row:2}
 #touchButtons #bBack{grid-column:1;grid-row:1}
 #touchButtons #bRecord{grid-column:2;grid-row:1}
+#touchButtons #bFlash{grid-column:3;grid-row:1}
 #slits{background:linear-gradient(to right,#000 0 9%,transparent 24% 76%,#000 91%),repeating-linear-gradient(to bottom,rgba(0,0,0,.96) 0 .55vh,transparent .55vh 5.2vh);opacity:.96}
 @media (max-height:520px){#touchButtons{grid-template-columns:repeat(3,60px);grid-auto-rows:60px;gap:6px}#touchButtons .tb{width:54px;height:54px;font-size:10px}#touchButtons #bAct{width:64px;height:64px;font-size:12px}}
 @media (pointer:coarse){#patron{bottom:calc(250px + env(safe-area-inset-bottom,0px));max-height:32vh;overflow:auto}}
@@ -159,7 +160,7 @@ label{display:flex;justify-content:space-between;align-items:center;gap:12px;pad
     <div id="stick" hidden></div><div id="knob" hidden></div>
     <div id="touchButtons">
       <button type="button" class="tb" id="bAct">SCANNER</button><button type="button" class="tb" id="bRun">Courir</button>
-      <button type="button" class="tb" id="bCrouch">Accroupi</button><button type="button" class="tb" id="bLamp">Lampe</button><button type="button" class="tb" id="bCan">Canette</button><button type="button" class="tb" id="bBack" aria-label="Regarder derrière">Derrière</button><button type="button" class="tb" id="bRecord" aria-label="Caméscope">Cam</button>
+      <button type="button" class="tb" id="bCrouch">Accroupi</button><button type="button" class="tb" id="bLamp">Lampe</button><button type="button" class="tb" id="bCan">Canette</button><button type="button" class="tb" id="bBack" aria-label="Regarder derrière">Derrière</button><button type="button" class="tb" id="bRecord" aria-label="Caméscope">Cam</button><button type="button" class="tb" id="bFlash" aria-label="Flash">Flash</button>
     </div>
   </div>
 </div>
@@ -1036,7 +1037,7 @@ function drawRadar(){
   if(S.scans>=(S.prologue?5:10)&&(!S.prologue||S.time>=300||S.prologueReady)){rCtx.fillStyle='#22ff88';rCtx.fillRect(tx(0)-3,tz(S.escape?-19.5:19.6)-3,6,6);}
   // Gérant (only when close or chase/alert/radar sweep)
   var d=Math.hypot(cart.position.x-camera.position.x,cart.position.z-camera.position.z);
-  if(d<14||S.ai==='chase'||S.ai==='rage'){
+  if(d<14||S.ai==='chase'||S.ai==='rage'||S.phoneHint>0){
     rCtx.fillStyle='#ff3b30';rCtx.beginPath();rCtx.arc(tx(cart.position.x),tz(cart.position.z),3.2,0,7);rCtx.fill();
   }
   // Pisteur (toujours visible, jaune)
@@ -1057,6 +1058,7 @@ function reset(){
   S={glitch:0,blind:0,rushAt:0,rush:null,cause:'',mz:0,mi:0,scT:0,noise:0,why:'',whyT:0,trapT:0,flashT:0,lbA:0,breathHeard:0,check:null,checkCd:30,lockerUse:[0,0,0,0,0,0],quiet:0,relief:0,avert:0,avertDir:1,time:0,scans:0,susp:0,battery:100,lamp:true,stamina:6,tired:false,nerve:3,ai:'patrol',heard:null,lure:0,last:null,search:0,
     route:[],repath:0,wander:null,reveal:0,msgT:0,capT:0,step:0,heart:0,dark:0,acquire:0,investigate:0,cans:DIFF[opt.diff].cans,hidden:null,sawHide:false,seenAt:-9,
     escape:0,fly:null,fake:14,stun:0,near:false,pan:0,amb:6,ghost:14,ghostT:0,pa:45,foot:0,breath:0,stingT:0,seenIt:false,scare:0};
+  S.flashCd=0;S.flashFx=0;S.ring=0;S.ringT=0;S.phoneStarted=false;S.phoneAnswered=false;S.phoneHint=0;S.phoneAt=90;
   ghost.position.y=-9;faller.position.y=-5;$('flash').style.opacity=0;$('flash').style.background='#7a0000';canvas.style.filter='';lamp.intensity=2.6;red.intensity=.09;camera.fov=opt.fov;camera.rotation.z=0;camera.updateProjectionMatrix();
   camera.position.set(-2.5,1.65,17);camera.rotation.set(0,0,0);cart.position.set(2.5,0,-17.5);cart.rotation.y=0;
   run=crouch=false;keys={};clearStick();
@@ -1094,11 +1096,12 @@ function aimed(){
 }
 function nearLocker(){for(var i=0;i<lockers.length;i++)if(Math.hypot(camera.position.x-lockers[i].x,camera.position.z-lockers[i].z)<1.7)return lockers[i];return null;}
 function nearTerminal(){return Math.hypot(camera.position.x,camera.position.z-19.6)<2.4;}
-function actionName(){if(S.hidden)return 'SORTIR';if(!S.escape&&nearLocker())return 'SE CACHER';if(S.scans>=(S.prologue?5:10)&&(!S.prologue||S.time>=300)&&!S.escape&&nearTerminal())return 'BADGER';return S.camOn?'PHOTO':'SCANNER';}
+function actionName(){if(S.hidden)return 'SORTIR';if(S.ring>0&&nearPhone())return 'DÉCROCHER';if(!S.escape&&nearLocker())return 'SE CACHER';if(S.scans>=(S.prologue?5:10)&&(!S.prologue||S.time>=300)&&!S.escape&&nearTerminal())return 'BADGER';return S.camOn?'PHOTO':'SCANNER';}
 
 function action(){
   if(mode!=='play')return;
   var a=actionName();
+  if(a==='DÉCROCHER'){answerPhone();return;}
   if(a==='SORTIR'){if(S.hidden){setLockerHidden(S.hidden.idx,false);if(lockerDoors[S.hidden.idx])lockerDoors[S.hidden.idx].rotation.z=0;camera.rotation.set(S.hidden.returnPitch||0,S.hidden.returnYaw||0,0);}camera.position.set(S.hidden.back.x,1.65,S.hidden.back.z);S.hidden=null;S.lbA=0;run=false;syncButtons();$('slits').hidden=true;tone(70,.35,.35,'sine');noise(.25,.25,180,0,1);return;}
   if(a==='SE CACHER'){var k=nearLocker(),side=k.x<0?1:-1;
     S.sawHide=S.time-S.seenAt<.6;
@@ -1129,7 +1132,7 @@ var corruptObjs=[];
 function jumpscare(n){
   if(mode!=='play')return;
   var p=camera.position,y=camera.rotation.y,i,d,a,gx,gz;
-  if(opt.scares&&!opt.reduceMotion){S.glitch=1;S.shock=0;$('flash').style.opacity=.8;S.flashT=.12;buzz(200);sting();}
+  if(opt.scares&&!opt.reduceMotion){S.glitch=1;S.shock=0;$('flash').style.background='#7a0000';$('flash').style.opacity=.8;S.flashT=.12;buzz(200);sting();}
   else tone(60,.6,.2,'sine');
   if(n===1){
     for(i=0;i<12;i++){d=rnd(5,8);a=y+rnd(-.3,.3);gx=p.x-Math.sin(a)*d;gz=p.z-Math.cos(a)*d;
@@ -1175,7 +1178,7 @@ function throwCan(){
   S.cans--;S.canThrows=(S.canThrows||0)+1;S.fly={x0:p.x,z0:p.z,x:x,z:z,t:0};tone(400,.1,.12,'triangle');
 }
 function toggleLamp(){if(mode!=='play')return;if(!S.lamp&&S.battery<=0){say('Batterie vide. Scanne un article pour recharger.',3);return;}S.lamp=!S.lamp;tone(220,.06,.1);syncButtons();}
-function syncLockersUI(){var hidden=!!(S&&S.hidden);['bCan','bLamp','bCrouch','bRecord','bBack'].forEach(function(id){var el=$(id);if(el)el.hidden=hidden;});}
+function syncLockersUI(){var hidden=!!(S&&S.hidden);['bCan','bLamp','bCrouch','bRecord','bBack','bFlash'].forEach(function(id){var el=$(id);if(el)el.hidden=hidden;});}
 function syncButtons(){$('bRun').className='tb'+(run?' on':'');$('bCrouch').className='tb'+(crouch?' on':'');$('bLamp').className='tb'+(S&&S.lamp?' on':'');$('bRecord').className='tb'+(S&&S.camOn?' on':'');$('bRun').setAttribute('aria-pressed',run?'true':'false');$('bCrouch').setAttribute('aria-pressed',crouch?'true':'false');syncLockersUI();}
 var PHOTO_CLUES=[
   "La chèvre du logo cligne des yeux quand tu scannes.",
@@ -1196,6 +1199,28 @@ function toggleCam(){
   if(S.camOn){S.camOn=false;tone(220,.06,.1);say('Caméscope rangé.',1.5);}
   else{if(S.battery<=5){say('Batterie trop faible pour le caméscope.',2.5);return;}S.camOn=true;S.lamp=false;say('REC. La LED te trahit.',2);tone(900,.08,.12,'square');}
   syncButtons();
+}
+function flashShot(){
+  if(mode!=='play'||S.hidden||S.camOn)return;
+  if(S.flashCd>0){say('Flash recharge : '+Math.ceil(S.flashCd)+' s.',1.5);return;}
+  if(S.battery<30){say('Batterie trop faible pour le flash.',2);return;}
+  S.battery-=30;S.flashCd=10;S.flashFx=opt.reduceMotion?.22:.95;S.flashT=.18;
+  $('flash').style.background='#fff';$('flash').style.opacity=S.flashFx;
+  tone(3200,.7,.09,'sine',0,6400);noise(.2,.35,5200,0,1);buzz(60);
+  var p=camera.position,c=cart.position,d=Math.hypot(c.x-p.x,c.z-p.z),f=forward();
+  clients.forEach(function(k){if(k.on&&observed(k.g.position.x,k.g.position.z,true))k.wait=4.5;});
+  if(d<10&&los(p.x,p.z,c.x,c.z)&&(f.x*(c.x-p.x)+f.z*(c.z-p.z))/(d||1)>.7){S.stun=Math.max(S.stun,3.5);S.blind=3.5;S.acquire=0;S.susp=Math.max(0,S.susp-35);say('AVEUGLÉ. FILE.',2.5);tone(700,1.3,.2,'sawtooth',0,120);}
+  else alertNoise(p.x,p.z,'ton flash',22);
+  syncButtons();
+}
+var PHONE={x:-14.92,z:3.4};
+box(.1,.42,.26,phong({color:0x8c1a14,emissive:0x2a0402,shininess:60}),PHONE.x,1.4,PHONE.z);box(.08,.09,.34,phong({color:0x151515}),PHONE.x+.09,1.52,PHONE.z);
+function nearPhone(){return Math.hypot(camera.position.x-PHONE.x,camera.position.z-PHONE.z)<1.8;}
+function startPhone(){S.ring=17;S.ringT=0;say('Un téléphone sonne. Réponds si tu oses.',4);}
+function answerPhone(){
+  if(S.ring<=0||!nearPhone())return;
+  S.ring=0;S.phoneAnswered=true;S.phoneHint=12;S.mind=clamp(S.mind+8,0,100);
+  patronMsg('Tu as décroché. Ne dis pas ton prénom.');showToast('Le téléphone révèle le Gérant pendant 12 s.');say('La ligne est morte. Quelqu’un respire.',3);tone(660,.4,.12,'sine',0,330);
 }
 function takePhoto(){
   var hit=aimed();
@@ -1223,7 +1248,7 @@ function updateCam(){
 
 /* ---------- bruit ---------- */
 function alertNoise(x,z,why,amt){S.heard={x:x,z:z};S.last=S.heard;S.repath=0;S.susp=Math.min(100,S.susp+amt*DIFF[opt.diff].sense);S.why=why;S.whyT=4;S.noise=Math.min(1,S.noise+amt/40);}
-function flashRed(a){if(!opt.scares||opt.reduceMotion)return;S.glitch=1;$('flash').style.opacity=a;S.flashT=.25;}
+function flashRed(a){if(!opt.scares||opt.reduceMotion)return;S.glitch=1;$('flash').style.background='#7a0000';$('flash').style.opacity=a;S.flashT=.25;}
 
 /* ---------- les Clients : ils ne bougent que hors de ton regard ---------- */
 var mannM=phong({color:0xbdb6a6,emissive:0x15130f,shininess:60,specular:0x555048});
@@ -1715,7 +1740,7 @@ function menu(){hush();mode='menu';reset();show('menu');unlockMouse();muteLoops(
 var END_REWARDS={'ÉVADÉ':'chariot','SOLDÉ':'tablier','FOLIE':'cahier','PISTEUR':'cloche','ÉLU':'hp','NUIT 0':'nuit0'};
 var END_MSGS={'SOLDÉ':'Bienvenue dans l\'équipe, Gérant.','ÉVADÉ':'Fini ton service. On te rappelle demain. Ou pas.','FOLIE':'Tu peux rester. On s\'habitue.','PISTEUR':'Ne le laisse pas te toucher.','ÉLU':'Le dossier est prêt. Bravo.','NUIT 0':'Tu n\'as jamais été embauché.'};
 function showEnd(title,text,buttons){
-  restoreLockers();
+  restoreLockers();$('flash').style.opacity=0;$('flash').style.background='#7a0000';
   var newRewards=[],r;
   if(title==='AGROSTOCK, 03:33')addStat('secret0333');
   if(title!=='DÉJÀ VENDU'&&title!=='PROLOGUE'&&title!=='AGROSTOCK, 03:33'){
@@ -1758,7 +1783,7 @@ function caught(){
   if(!opt.scares||opt.reduceMotion){tone(50,2,.4,'sawtooth');endCaught();return;}
   mode='scare';rushG.visible=false;S.scare=1.5;resetInput();unlockMouse();$('slits').hidden=true;S.hidden=null;
   var p=camera.position,y=camera.rotation.y;cart.position.set(p.x-Math.sin(y)*2.05,0,p.z-Math.cos(y)*2.05);cart.rotation.y=y;
-  lamp.intensity=1.4;scream();$('flash').style.opacity=.45;
+  lamp.intensity=1.4;scream();$('flash').style.background='#7a0000';$('flash').style.opacity=.45;
 }
 function scareStep(dt){
   S.scare-=dt;var k=clamp((1.5-S.scare)/.22,0,1),p=camera.position,y=camera.rotation.y,d=2.05-.5*k;
@@ -1787,7 +1812,7 @@ function badge(){
 function startFinale0333(){
   mode='play';show('play');initAudio();lockMouse();
   corruptObjs.forEach(function(m){scene.remove(m);});corruptObjs.length=0;
-  S.finale0333=20;S.finaleWhite=0;S.stun=999;S.ai='patrol';S.susp=0;S.camOn=false;restoreLockers();S.hidden=null;$('slits').hidden=true;$('cam').hidden=true;
+  S.finale0333=20;S.finaleWhite=0;S.stun=999;S.ai='patrol';S.susp=0;S.camOn=false;S.ring=0;restoreLockers();S.hidden=null;$('slits').hidden=true;$('cam').hidden=true;
   setEnvers(true);exitM.color.setHex(0x22ff88);
   for(var i=0;i<24;i++){var o=add(new THREE.BoxGeometry(.22,.34,.42),phong({map:tTex}),rnd(-12,12),rnd(2,4),rnd(-16,16));o.rotation.set(rnd(0,3),rnd(0,3),rnd(0,3));corruptObjs.push(o);}
   patronMsg('03:33. La sortie s\'ouvre. Ne compte pas les secondes.',true);tone(40,4,.4,'sawtooth');buzz(500);
@@ -1859,7 +1884,7 @@ function update(dt){
   if(!S.hidden)p.y+=((low?1.0:1.65)-p.y)*Math.min(1,dt*10);
   if(S.lamp){S.battery=Math.max(0,S.battery-dt*.5);if(S.battery<25&&!S._batWarned){S._batWarned=true;say('Lampe faible : cherche une pile verte ou scanne.',3);}if(!S.battery){S.lamp=false;say('Batterie vide. Scanne pour recharger.',4);syncButtons();}}
   if(S.camOn){S.battery=Math.max(0,S.battery-dt*1.1);if(S.battery<=0){S.camOn=false;say('Caméscope : batterie vide.',3);syncButtons();}}
-  var lit=S.lamp&&!S.hidden;lamp.intensity=lit?2.6:0;
+  var lit=S.lamp&&!S.hidden;lamp.intensity=(lit?2.6:0)+(S.flashFx>.02?S.flashFx*8:0);
 
   var dist=Math.hypot(c.x-p.x,c.z-p.z),clear=los(p.x,p.z,c.x,c.z);
   var hx=Math.sin(cart.rotation.y),hz=Math.cos(cart.rotation.y);
@@ -1886,6 +1911,17 @@ function update(dt){
       for(var bi=0;bi<5;bi++)noise(.05,.12,1800+bi*220,panOf(fl.x,fl.z),4,null,bi*.09);
       tone(900,.5,.08,'sine',panOf(fl.x,fl.z),400);}}
   S.lure-=dt;
+  if(S.phoneHint>0)S.phoneHint-=dt;
+  if(!S.prologue&&!S.phoneStarted&&S.time>=S.phoneAt&&S.ai!=='chase'&&!S.rush){S.phoneStarted=true;startPhone();}
+  if(S.ring>0){
+    S.ring-=dt;
+    if((S.ringT-=dt)<=0){
+      S.ringT=2.6;var pd=Math.hypot(p.x-PHONE.x,p.z-PHONE.z),v=.11*clamp(1-pd/36,.25,1),pan=panOf(PHONE.x,PHONE.z);
+      tone(1080,.07,v,'square',pan);setTimeout(function(){if(mode==='play'&&S.ring>0)tone(1320,.07,v,'square',pan);},120);
+      if(S.ai!=='chase'){S.heard={x:PHONE.x+1.4,z:PHONE.z};S.why='le téléphone';S.whyT=3;}
+    }
+    if(S.ring<=0&&!S.phoneAnswered)say('Le téléphone se tait.',2);
+  }
 
   var old=S.ai;
   if(S.escape){S.ai='rage';S.susp=100;}
@@ -1898,7 +1934,7 @@ function update(dt){
   if(S.ai!==old&&S.ai==='chase'){tone(70,1.2,.35,'sawtooth');buzz(150);say('ÉCART DÉTECTÉ. COURS.');if(!S.chaseMsg){S.chaseMsg=true;patronMsg('Il t\'a vu. Cours.');}}
   if(S.ai==='chase'&&S.lure>0&&!sees)S.heard=S.last;
 
-  S.stun-=dt;S.repath-=dt;S.whyT-=dt;S.relief-=dt;
+  S.stun-=dt;S.repath-=dt;S.whyT-=dt;S.relief-=dt;S.flashCd=Math.max(0,S.flashCd-dt);S.blind=Math.max(0,S.blind-dt);S.flashFx*=Math.exp(-dt*4.5);
   S.quiet=dist>13?S.quiet+dt:dist<8?0:S.quiet;
   if(old==='chase'&&S.ai==='search'){S.relief=0;planCheck(S.last||p);}
   if(old==='search'&&S.ai==='patrol')S.relief=16;
@@ -1923,7 +1959,7 @@ function update(dt){
   stepNotes(dt);if(mode!=='play')return;
   stepRush(dt);if(mode!=='play')return;
   fake.mesh.scale.set(1+Math.sin(S.time*2.1)*.05,1+Math.sin(S.time*2.1+.6)*.07,1+Math.sin(S.time*2.1)*.04);
-  if(S.flashT>0&&(S.flashT-=dt)<=0)$('flash').style.opacity=0;
+  if(S.flashT>0&&(S.flashT-=dt)<=0){$('flash').style.opacity=0;if(!S.finaleWhite)$('flash').style.background='#7a0000';}
   var stare=!S.hidden&&S.time>8&&clear&&dist<10&&(lit||dist<5)&&(function(){var fw=forward();return (fw.x*(c.x-p.x)+fw.z*(c.z-p.z))/(dist||1)>.78})();
   if(S.avert>0){S.avert-=dt;stare=false;camera.rotation.y+=S.avertDir*2.5*dt;camera.rotation.x+=(-.55-camera.rotation.x)*Math.min(1,dt*5);
     if(S.avert<=0)camera.rotation.x=-.15;}
@@ -2102,6 +2138,7 @@ function hud(dt){
   setTxt('state',S.escape?'Sortie : '+Math.ceil(S.escape)+' s':(S.hidden?'Caché':NAMES[S.ai])+(S.whyT>0&&S.why&&!S.hidden&&S.ai!=='patrol'?' · '+S.why:''));
   var _noi=(S.noise*100).toFixed(0)+'%';if(_lastHud.noi!==_noi){_lastHud.noi=_noi;$('gNoi').style.width=_noi;$('gNoi').style.background=S.noise>.6?'#ff3b30':'#e8ece6';}
   var _br=S.hidden?'SOUFFLE':'Courir';if($('bRun').textContent!==_br)$('bRun').textContent=_br;
+  var _fl=S.flashCd>0?'Flash '+Math.ceil(S.flashCd):'Flash';if($('bFlash').textContent!==_fl)$('bFlash').textContent=_fl;
   hint();
   var _susW=S.susp.toFixed(1)+'%',_susC=S.susp>75?'#ff3b30':'#ffd60a';
   if(_lastHud.susW!==_susW){_lastHud.susW=_susW;$('gSus').style.width=_susW;}
@@ -2172,7 +2209,7 @@ function press(id,fn){
   el.addEventListener('click',runFn);
   el.addEventListener('pointerup',function(e){if(e.pointerType!=='mouse')runFn(e);});
 }
-press('bAct',action);press('bCan',throwCan);press('bLamp',toggleLamp);press('bRecord',toggleCam);
+press('bAct',action);press('bCan',throwCan);press('bLamp',toggleLamp);press('bRecord',toggleCam);press('bFlash',flashShot);
 var runPointer=false,runSuppressClick=false;
 function setRunState(on){run=!!on;if(run)crouch=false;syncButtons();}
 (function(){var el=$('bRun');if(!el)return;
@@ -2193,6 +2230,7 @@ addEventListener('keydown',function(e){
   if(e.code==='KeyE'||e.code==='Space')action();
   if(e.code==='KeyF')toggleLamp();
   if(e.code==='KeyR')toggleCam();
+  if(e.code==='KeyX')flashShot();
   if(e.code==='KeyG')throwCan();
   if(e.code==='KeyP'||e.code==='Escape')pause();
 });
@@ -2212,7 +2250,7 @@ function gamepad(dt){
   look(dz(g.axes[2]),dz(g.axes[3]),2.4*dt);
   var b=g.buttons.map(function(x){return x.pressed}),hit=function(n){return b[n]&&!padPrev[n]};
   if(mode!=='play'&&mode!=='scare'){padNav(b,mx,my,dt);if(hit(9)){if(mode==='pause')resume();else if(mode==='menu')start();}padPrev=b;return;}
-  if(mode==='play'){if(hit(8))toggleCam();if(hit(0))action();if(hit(1)){crouch=!crouch;syncButtons();}if(hit(2))toggleLamp();if(hit(3))throwCan();padBack=!!(b[4]||b[11]);if(hit(5)||hit(10)){run=!run;if(run)crouch=false;syncButtons();}if(hit(7))action();if(hit(9))pause();}
+  if(mode==='play'){if(hit(8))toggleCam();if(hit(0))action();if(hit(1)){crouch=!crouch;syncButtons();}if(hit(2))toggleLamp();if(hit(3))throwCan();padBack=!!(b[4]||b[11]);if(hit(5)||hit(10)){run=!run;if(run)crouch=false;syncButtons();}if(hit(7))action();if(hit(6))flashShot();if(hit(9))pause();}
   padPrev=b;
 }
 
@@ -2256,8 +2294,8 @@ function syncOptSummary(){
   el.textContent='Profil : '+(diffNames[opt.diff]||'Normal')+' · '+(tags.length?tags.join(' · '):'Standard')+' · FOV '+opt.fov+'°';
 }
 function help(){$('help').textContent=isTouch
-  ?'Pouce gauche : marcher. Glisse à droite : regarder. Boutons : scanner/photo, courir, accroupi, lampe, canette, caméscope, derrière (maintenir).'
-  :'ZQSD ou WASD : marcher. Souris : regarder. Clic ou E : scanner, ou photographier avec le caméscope. Maj : courir. C : accroupi. R : caméscope. Clic droit ou V : regarder derrière. F : lampe. G : canette. P : pause. Manette : View caméscope, LB regarder derrière, RB courir.';}
+  ?'Pouce gauche : marcher. Glisse à droite : regarder. Boutons : scanner/photo, courir, accroupi, lampe, canette, caméscope, flash, derrière. Près du téléphone : action pour décrocher.'
+  :'ZQSD ou WASD : marcher. Souris : regarder. Clic ou E : scanner/photo/décrocher. Maj : courir. C : accroupi. R : caméscope. X : flash. F : lampe. G : canette. P : pause. Manette : View caméscope, LT flash, LB derrière, RB courir.';}
 function diffButtons(){[].forEach.call($('diffs').children,function(b){b.className='btn'+(+b.getAttribute('data-d')===opt.diff?' on':'');});showBest();}
 [].forEach.call($('diffs').children,function(b){b.onclick=function(){opt.diff=+b.getAttribute('data-d');store.set('opt',opt);diffButtons();syncOptSummary();};});
 [['oSens','sens'],['oVol','vol'],['oFov','fov'],['oInv','inv'],['oSub','sub'],['oHq','hq'],['oBright','bright'],['oScare','scares'],['oReduce','reduceMotion'],['oRadar','radar'],['oBob','bob'],['oEco','eco'],['oTts','tts'],['oMind','mind'],['oAmb','ambDensity']].forEach(function(o){
